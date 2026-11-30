@@ -19,7 +19,7 @@ On its first run, the bot only records the offers already online and posts a sho
 
 | Source | How it is used | Required secrets |
 | --- | --- | --- |
-| Company career pages (Lever, Greenhouse) | Public job board APIs of the companies listed in `entreprises.json` | none |
+| Company career pages (Lever, Greenhouse, SmartRecruiters, Recruitee) | Public job board APIs of the companies listed in `entreprises.json` (Sopra Steria, Wavestone, Advens, Devoteam, DataDome, Dashlane…) | none |
 | [Jooble](https://jooble.org/api/about) | Job aggregator API, 3 searches per hour and per country (free tier: 100 per day per key) | `JOOBLE_KEY` (France), `JOOBLE_KEY_CH` (Switzerland) |
 | [Adzuna](https://developer.adzuna.com) | Job aggregator API (paid), disabled unless keys are set | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` |
 | [France Travail](https://francetravail.io) | Official API "Offres d'emploi v2", disabled unless keys are set | `FT_CLIENT_ID`, `FT_CLIENT_SECRET` |
@@ -34,7 +34,8 @@ Each source is optional: if its keys are missing, the bot simply skips it.
 
 ## Configuration
 
-- **Companies**: add or remove companies in `entreprises.json`. The identifier is the word after `jobs.lever.co/` or `job-boards.greenhouse.io/` in the company's job page URL.
+- **Companies**: add or remove companies in `entreprises.json`. The identifier is the word after `jobs.lever.co/`, `job-boards.greenhouse.io/` or `careers.smartrecruiters.com/` in the company's job page URL, or the word before `.recruitee.com`. Offers already online when a company is added are recorded silently, without being posted.
+- **Experience level**: clearly senior roles (Senior, Lead, Manager, Expert, 5+ years of experience…) are filtered out, and internships, apprenticeships and junior roles are tagged 🎓. Set `FILTRE_NIVEAU: "0"` in the workflow to disable the filter.
 - **Area**: set `ZONE` in `.github/workflows/offres.yml` to `France` (default) or `Ile-de-France`, and `ZONE_CH` for Switzerland.
 - **Countries**: the `PAYS` settings at the top of `bot_offres.py` (keywords, cities, memory file) make it easy to add another country.
 - **Keywords and filters**: `RECHERCHES_JOOBLE`, `RECHERCHES_ADZUNA` and `FILTRE_INTITULE` at the top of `bot_offres.py`.
