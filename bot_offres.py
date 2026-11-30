@@ -47,7 +47,12 @@ FILTRE_INTITULE = re.compile(
     r"(ing[ée]nieur|architecte|administrateur|technicien|engineer|architect|admin)\w*"
     r"[^,;]{0,25}(r[ée]seau|network)|network (engineer|architect|admin)|"
     # allemand (Suisse alemanique)
-    r"sicherheit|netzwerk\w*[- ]?(ingenieur|engineer|architekt|administrator|spezialist|techniker)|"
+    r"informationssicherheit|it-sicherheit|it sicherheit|cybersicherheit|netzwerksicherheit|"
+    r"sicherheitsanalyst|sicherheitsingenieur|sicherheitsarchitekt|"
+    r"netzwerk\w*[- ]?(ingenieur|engineer|architekt|administrator|spezialist|techniker)|"
+    # italien (Tessin)
+    r"sicurezza informatica|sicurezza it\b|sicurezza delle informazioni|"
+    r"(ingegnere|tecnico|amministratore|specialista)\w*[^,;]{0,25}\b(rete|reti)\b|"
     r"(ingenieur|architekt|administrator|spezialist|techniker)\w*[^,;]{0,25}netzwerk",
     re.IGNORECASE,
 )
@@ -66,7 +71,8 @@ FILTRE_SENIOR = re.compile(
     r"\bsenior\b|\bsr\.?\b|\blead\b|\bprincipal\b|\bstaff\b|\bhead\b|"
     r"\bmanager\b|\bmanagement\b|directeur|directrice|director|\bchef\b|"
     r"responsable|\bexpert|exp[ée]riment[ée]|confirm[ée]|\bn3\b|niveau 3|"
-    r"\brssi\b|\bciso\b|\bdpo\b|\bvp\b|leiter|f[uü]hrung",
+    r"\brssi\b|\bciso\b|\bdpo\b|\bvp\b|leiter|f[uü]hrung|erfahren|"
+    r"responsabile|esperto|\bcapo\b|direttore",
     re.IGNORECASE,
 )
 EXPERIENCE = re.compile(
@@ -77,7 +83,7 @@ EXPERIENCE = re.compile(
 FILTRE_JUNIOR = re.compile(
     r"\bstage\b|stagiaire|\bintern|internship|alternan|apprenti|\bjunior\b|\bjr\b|"
     r"d[ée]butant|graduate|\bv\.?i\.?e\b|praktik|werkstudent|lehrstelle|\bn1\b|niveau 1|"
-    r"entry level",
+    r"entry level|einsteiger|berufseinstieg|lernende|stagista|tirocinio|apprendista",
     re.IGNORECASE,
 )
 
