@@ -59,6 +59,41 @@ RECHERCHES_ADZUNA = [
     {"what": "architecte réseau"},
     {"what": "ingénieur réseau"},
 ]
+# Niveau : on ecarte les postes clairement seniors (intitule), et ceux qui
+# demandent 5 ans d'experience ou plus quand un extrait de l'annonce est fourni.
+# FILTRE_NIVEAU=0 dans le workflow pour tout publier sans filtre de niveau.
+FILTRE_SENIOR = re.compile(
+    r"\bsenior\b|\bsr\.?\b|\blead\b|\bprincipal\b|\bstaff\b|\bhead\b|"
+    r"\bmanager\b|\bmanagement\b|directeur|directrice|director|\bchef\b|"
+    r"responsable|\bexpert|exp[ée]riment[ée]|confirm[ée]|\bn3\b|niveau 3|"
+    r"\brssi\b|\bciso\b|\bdpo\b|\bvp\b|leiter|f[uü]hrung",
+    re.IGNORECASE,
+)
+EXPERIENCE = re.compile(
+    r"(\d{1,2})\s*\+?\s*(?:ans|ann[ée]es|years|jahre)\s*(?:minimum\s*)?(?:d.|of|de|an)?\s*"
+    r"(?:exp[ée]rience|experience|berufserfahrung)",
+    re.IGNORECASE,
+)
+FILTRE_JUNIOR = re.compile(
+    r"\bstage\b|stagiaire|\bintern|internship|alternan|apprenti|\bjunior\b|\bjr\b|"
+    r"d[ée]butant|graduate|\bv\.?i\.?e\b|praktik|werkstudent|lehrstelle|\bn1\b|niveau 1",
+    re.IGNORECASE,
+)
+
+
+def trop_senior(o):
+    if FILTRE_SENIOR.search(o["titre"]):
+        return True
+    for nombre in EXPERIENCE.findall(o.get("extrait") or ""):
+        if int(nombre) >= 5:
+            return True
+    return False
+
+
+def est_junior(o):
+    return bool(FILTRE_JUNIOR.search(f"{o['titre']} {o['contrat']}"))
+
+
 # Reglages par pays. Les lieux servent a trier les offres des pages carriere.
 PAYS = {
     "fr": {
@@ -128,8 +163,9 @@ def sauver_memoire(memoire, chemin):
         json.dump(memoire, f, indent=0, sort_keys=True)
 
 
-def offre(cle, titre, lien, entreprise, lieu, contrat, date, source):
+def offre(cle, titre, lien, entreprise, lieu, contrat, date, source, extrait=""):
     return {
+        "extrait": extrait or "",
         "cle": cle, "titre": titre, "lien": lien, "entreprise": entreprise,
         "lieu": lieu or "Non précisé", "contrat": contrat or "Non précisé",
         "date": date, "source": source,
@@ -152,7 +188,8 @@ def depuis_lever(slug, nom):
             date = datetime.fromtimestamp(p["createdAt"] / 1000, timezone.utc).isoformat()
         resultats.append(offre(
             f"lever:{slug}:{p['id']}", p.get("text", ""), p.get("hostedUrl"),
-            nom, lieu, cat.get("commitment"), date, "Lever"))
+            nom, lieu, cat.get("commitment"), date, "Lever",
+            (p.get("descriptionPlain") or "")[:3000]))
     return resultats
 
 
@@ -265,7 +302,7 @@ def depuis_jooble(cle, zone, recherches, domaines, pays):
             resultats.append(offre(
                 (f"jooble:{j.get('id')}" if pays == "fr" else f"jooble-{pays}:{j.get('id')}"), j.get("title", ""), j.get("link"),
                 j.get("company") or "Non précisée", j.get("location"), j.get("type"),
-                j.get("updated"), "Jooble"))
+                j.get("updated"), "Jooble", j.get("snippet") or ""))
     return resultats
 
 
@@ -288,7 +325,10 @@ def en_embed(o):
             {"name": "Contrat", "value": o["contrat"][:1024], "inline": True},
         ],
         "footer": {"text": f"Source : {o['source']}"},
+        "description": "🎓 Accessible aux débutants (stage, alternance, junior)" if est_junior(o) else None,
     }
+    if not embed.get("description"):
+        embed.pop("description", None)
     if o.get("date"):
         embed["timestamp"] = o["date"]
     return embed
@@ -343,6 +383,10 @@ def traiter_pays(code, conf, offres_entreprises, dry_run, max_offres):
                 print(f"  France Travail indisponible : {erreur}")
 
     cyber = {o["cle"]: o for o in toutes if FILTRE_INTITULE.search(o["titre"])}
+    if env("FILTRE_NIVEAU", "1") != "0":
+        avant = len(cyber)
+        cyber = {c: o for c, o in cyber.items() if not trop_senior(o)}
+        print(f"Filtre de niveau : {avant - len(cyber)} offre(s) senior ecartee(s).")
     # On ecarte aussi une offre deja publiee sous un autre site (meme intitule et entreprise).
     vues = {cle for cle in memoire if cle.startswith("sig:")}
     nouvelles, signatures = [], set()
