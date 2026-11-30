@@ -76,12 +76,18 @@ EXPERIENCE = re.compile(
 )
 FILTRE_JUNIOR = re.compile(
     r"\bstage\b|stagiaire|\bintern|internship|alternan|apprenti|\bjunior\b|\bjr\b|"
-    r"d[ée]butant|graduate|\bv\.?i\.?e\b|praktik|werkstudent|lehrstelle|\bn1\b|niveau 1",
+    r"d[ée]butant|graduate|\bv\.?i\.?e\b|praktik|werkstudent|lehrstelle|\bn1\b|niveau 1|"
+    r"entry level",
     re.IGNORECASE,
 )
 
 
+NIVEAUX_SENIORS = {"director", "executive"}
+
+
 def trop_senior(o):
+    if (o.get("niveau") or "").lower() in NIVEAUX_SENIORS:
+        return True
     if FILTRE_SENIOR.search(o["titre"]):
         return True
     for nombre in EXPERIENCE.findall(o.get("extrait") or ""):
@@ -163,8 +169,9 @@ def sauver_memoire(memoire, chemin):
         json.dump(memoire, f, indent=0, sort_keys=True)
 
 
-def offre(cle, titre, lien, entreprise, lieu, contrat, date, source, extrait=""):
+def offre(cle, titre, lien, entreprise, lieu, contrat, date, source, extrait="", niveau=""):
     return {
+        "niveau": niveau or "",
         "extrait": extrait or "",
         "cle": cle, "titre": titre, "lien": lien, "entreprise": entreprise,
         "lieu": lieu or "Non précisé", "contrat": contrat or "Non précisé",
@@ -204,6 +211,56 @@ def depuis_greenhouse(token, nom):
         resultats.append(offre(
             f"greenhouse:{token}:{j['id']}", j.get("title", ""), j.get("absolute_url"),
             nom, lieu, None, j.get("updated_at"), "Greenhouse"))
+    return resultats
+
+
+PAYS_NOMS = {"fr": "France", "ch": "Suisse", "be": "Belgique", "lu": "Luxembourg"}
+RECHERCHES_ENTREPRISES = ["cyber", "sécurité", "security", "SOC", "réseau", "network"]
+
+
+def depuis_smartrecruiters(slug, nom):
+    """API publique SmartRecruiters : une recherche par mot-cle, limitee aux pays suivis."""
+    resultats, vus = [], set()
+    for pays in ("fr", "ch"):
+        for mot in RECHERCHES_ENTREPRISES:
+            donnees = get_json([
+                f"https://api.smartrecruiters.com/v1/companies/{slug}/postings"
+                f"?q={requests.utils.quote(mot)}&country={pays}&limit=100"])
+            for j in (donnees or {}).get("content", []):
+                if j["id"] in vus:
+                    continue
+                vus.add(j["id"])
+                loc = j.get("location") or {}
+                code = (loc.get("country") or "").lower()
+                lieu = ", ".join(x for x in [loc.get("city"), PAYS_NOMS.get(code, code)] if x)
+                if loc.get("remote"):
+                    lieu += " (télétravail)"
+                niveau = (j.get("experienceLevel") or {}).get("label") or ""
+                contrat = (j.get("typeOfEmployment") or {}).get("label") or ""
+                if niveau:
+                    contrat = f"{contrat} · {niveau}" if contrat else niveau
+                resultats.append(offre(
+                    f"smartrecruiters:{slug}:{j['id']}", j.get("name", ""),
+                    f"https://jobs.smartrecruiters.com/{slug}/{j['id']}",
+                    (j.get("company") or {}).get("name") or nom, lieu, contrat,
+                    j.get("releasedDate"), "SmartRecruiters", "",
+                    (j.get("experienceLevel") or {}).get("id") or niveau))
+            time.sleep(0.3)
+    return resultats
+
+
+def depuis_recruitee(slug, nom):
+    donnees = get_json([f"https://{slug}.recruitee.com/api/offers/"])
+    resultats = []
+    for j in (donnees or {}).get("offers", []):
+        lieu = ", ".join(x for x in [j.get("city"), j.get("country")] if x) or j.get("location", "")
+        if j.get("remote"):
+            lieu += " (télétravail)"
+        extrait = re.sub(r"<[^>]+>", " ", (j.get("description") or "") + " " + (j.get("requirements") or ""))
+        resultats.append(offre(
+            f"recruitee:{slug}:{j['id']}", j.get("title", ""), j.get("careers_url"),
+            nom, lieu, j.get("employment_type_code"), j.get("published_at") or j.get("created_at"),
+            "Recruitee", extrait[:3000]))
     return resultats
 
 
@@ -389,11 +446,17 @@ def traiter_pays(code, conf, offres_entreprises, dry_run, max_offres):
         print(f"Filtre de niveau : {avant - len(cyber)} offre(s) senior ecartee(s).")
     # On ecarte aussi une offre deja publiee sous un autre site (meme intitule et entreprise).
     vues = {cle for cle in memoire if cle.startswith("sig:")}
+    # Une source jamais vue (nouvelle entreprise ajoutee) : ses offres deja en
+    # ligne sont memorisees sans etre publiees, pour ne pas inonder le salon.
+    sources_connues = {cle.rsplit(":", 1)[0] for cle in memoire if not cle.startswith("sig:")}
     nouvelles, signatures = [], set()
     for cle, o in cyber.items():
         sig = "sig:" + signature(o)
-        if cle in memoire or sig in vues or sig in signatures:
+        source = cle.rsplit(":", 1)[0]
+        nouvelle_source = not premiere_fois and source not in sources_connues
+        if cle in memoire or sig in vues or sig in signatures or nouvelle_source:
             memoire.setdefault(cle, datetime.now(timezone.utc).isoformat())
+            memoire.setdefault(sig, datetime.now(timezone.utc).isoformat())
             continue
         signatures.add(sig)
         nouvelles.append(o)
@@ -446,6 +509,12 @@ def main():
     for token, nom in entreprises.get("greenhouse", {}).items():
         print(f"Greenhouse : {nom}")
         offres_entreprises += depuis_greenhouse(token, nom)
+    for slug, nom in entreprises.get("smartrecruiters", {}).items():
+        print(f"SmartRecruiters : {nom}")
+        offres_entreprises += depuis_smartrecruiters(slug, nom)
+    for slug, nom in entreprises.get("recruitee", {}).items():
+        print(f"Recruitee : {nom}")
+        offres_entreprises += depuis_recruitee(slug, nom)
 
     for code, conf in PAYS.items():
         traiter_pays(code, conf, offres_entreprises, dry_run, max_offres)
