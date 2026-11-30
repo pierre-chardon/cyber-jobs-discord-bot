@@ -1,5 +1,5 @@
 {
-  "_aide": "Ajoutez une entreprise : son identifiant est le mot qui suit jobs.lever.co/ (Lever) ou job-boards.greenhouse.io/ (Greenhouse) dans l'adresse de ses offres.",
+  "_aide": "Ajoutez une entreprise : son identifiant est le mot qui suit jobs.lever.co/ (Lever), job-boards.greenhouse.io/ (Greenhouse), careers.smartrecruiters.com/ (SmartRecruiters) dans l'adresse de ses offres, ou le mot avant .recruitee.com (Recruitee).",
   "lever": {
     "scaleway": "Scaleway",
     "didomi": "Didomi",
@@ -15,5 +15,15 @@
     "ivalua": "Ivalua",
     "artefactjobs": "Artefact",
     "capfigroupe": "Capfi"
+  },
+  "smartrecruiters": {
+    "SopraSteria1": "Sopra Steria",
+    "Wavestone1": "Wavestone",
+    "ADVENS": "Advens",
+    "Devoteam": "Devoteam",
+    "SiaPartners": "Sia Partners"
+  },
+  "recruitee": {
+    "aubay": "Aubay"
   }
 }
